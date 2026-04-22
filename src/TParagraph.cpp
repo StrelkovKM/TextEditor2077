@@ -33,3 +33,16 @@ TParagraph::TParagraph(const std::string_view &string)
         }
     }
 }
+
+TParagraph::~TParagraph()
+{
+    TWord* current = firstword;
+    while (current) 
+    {
+        TWord* nextNode = current->next;
+        delete current; 
+        current = nextNode;
+    }
+    firstword = nullptr;
+    lastword = nullptr;
+}

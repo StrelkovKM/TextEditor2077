@@ -19,6 +19,19 @@ for (char c : word)
     }
 }
 
+TWord::~TWord()
+{
+    TLetter* current = firstletter;
+    while (current) 
+    {
+        TLetter* nextNode = current->next;
+        delete current; 
+        current = nextNode;
+    }
+    firstletter = nullptr;
+    lastletter = nullptr;
+}
+
 std::string TWord::ToString() const
 {
     std::string result = "";

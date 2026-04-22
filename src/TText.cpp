@@ -25,6 +25,19 @@ TText::TText(const std::string &filepath)
     input.finalize();
 }
 
+TText::~TText()
+{
+    TParagraph* current = firstparagraph;
+    while (current) 
+    {
+        TParagraph* nextNode = current->next;
+        delete current; 
+        current = nextNode;
+    }
+    firstparagraph = nullptr;
+    lastparagraph = nullptr;
+}
+
 void TText::Reset()
 {
     currentParagraph = firstparagraph;

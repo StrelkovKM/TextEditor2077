@@ -10,6 +10,7 @@ public:
     TLetter* firstletter = nullptr;
     TLetter* lastletter = nullptr;
     TWord(const std::string_view word);
+    ~TWord();
     std::string ToString() const;
     void AddLetter(char c);
 };

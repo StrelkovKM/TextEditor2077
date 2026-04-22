@@ -12,6 +12,7 @@ public:
     TParagraph* lastparagraph = nullptr;
 
     TText(const std::string& filepath);
+    ~TText();
     void Reset(); 
     bool GoNextLetter(); 
     bool GoNextWord();  

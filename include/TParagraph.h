@@ -10,4 +10,5 @@ class TParagraph
     TWord* lastword = nullptr;
 
     TParagraph(const std::string_view& string);
+    ~TParagraph();
 };
