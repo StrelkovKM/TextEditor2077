@@ -8,6 +8,8 @@ public:
     TWord* previous = nullptr;
     TWord* next = nullptr;
     TLetter* firstletter = nullptr;
+    TLetter* lastletter = nullptr;
+    TWord(const std::string_view word);
     std::string ToString() const;
     void AddLetter(char c);
 };

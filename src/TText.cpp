@@ -2,16 +2,27 @@
 
 TText::TText(const std::string &filepath)
 {
+    TParagraph* current = firstparagraph;
     FileListHandler input(filepath, ParserTxt());
     input.openToRead();
     while(input.isDone())
     {
         std::vector<std::string_view> paragraphs = input.read();
-        for (auto it = paragraphs.begin(); it != paragraphs.end(); ++it)
+        for (const auto& p_view : paragraphs)
         {
-            
+            TParagraph* newNode = new TParagraph(p_view);
+
+            if (!firstparagraph) {
+                firstparagraph = newNode;
+                lastparagraph = newNode;
+            } else {
+                newNode->previous = lastparagraph;
+                lastparagraph->next = newNode;
+                lastparagraph = newNode;
+            }
         }
     }
+    input.finalize();
 }
 
 void TText::Reset()

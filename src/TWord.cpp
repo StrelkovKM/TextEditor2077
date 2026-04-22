@@ -1,6 +1,25 @@
 #include "TWord.h"
 
-std::string TWord::ToString() const 
+TWord::TWord(const std::string_view word)
+{
+for (char c : word) 
+    {
+        TLetter* newNode = new TLetter(c);
+        
+        if (!firstletter) {
+            firstletter = newNode;
+            lastletter = newNode;
+        } 
+        else 
+        {
+            newNode->previous = lastletter;
+            lastletter->next = newNode;
+            lastletter = newNode;
+        }
+    }
+}
+
+std::string TWord::ToString() const
 {
     std::string result = "";
     TLetter* current = firstletter;

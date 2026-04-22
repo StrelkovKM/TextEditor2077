@@ -9,10 +9,7 @@ class TText
 {
 public:
     TParagraph* firstparagraph = nullptr;
-
-    TParagraph* currentParagraph = nullptr;
-    TWord* currentWord = nullptr;
-    TLetter* currentLetter = nullptr;
+    TParagraph* lastparagraph = nullptr;
 
     TText(const std::string& filepath);
     void Reset(); 
