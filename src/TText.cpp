@@ -1,6 +1,20 @@
 #include "TText.h"
 
-void TText::Reset() 
+TText::TText(const std::string &filepath)
+{
+    FileListHandler input(filepath, ParserTxt());
+    input.openToRead();
+    while(input.isDone())
+    {
+        std::vector<std::string_view> paragraphs = input.read();
+        for (auto it = paragraphs.begin(); it != paragraphs.end(); ++it)
+        {
+            
+        }
+    }
+}
+
+void TText::Reset()
 {
     currentParagraph = firstparagraph;
     if (currentParagraph != nullptr) 
