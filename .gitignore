@@ -41,3 +41,7 @@
 *.dwo
 
 build/
+out/
+.cache/
+CMakeCache.txt
+CMakeFiles/

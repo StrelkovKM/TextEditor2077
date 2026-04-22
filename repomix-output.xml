@@ -1,0 +1,520 @@
+This file is a merged representation of the entire codebase, combined into a single document by Repomix.
+
+<file_summary>
+This section contains a summary of this file.
+
+<purpose>
+This file contains a packed representation of the entire repository's contents.
+It is designed to be easily consumable by AI systems for analysis, code review,
+or other automated processes.
+</purpose>
+
+<file_format>
+The content is organized as follows:
+1. This summary section
+2. Repository information
+3. Directory structure
+4. Repository files (if enabled)
+5. Multiple file entries, each consisting of:
+  - File path as an attribute
+  - Full contents of the file
+</file_format>
+
+<usage_guidelines>
+- This file should be treated as read-only. Any changes should be made to the
+  original repository files, not this packed version.
+- When processing this file, use the file path to distinguish
+  between different files in the repository.
+- Be aware that this file may contain sensitive information. Handle it with
+  the same level of security as you would the original repository.
+</usage_guidelines>
+
+<notes>
+- Some files may have been excluded based on .gitignore rules and Repomix's configuration
+- Binary files are not included in this packed representation. Please refer to the Repository Structure section for a complete list of file paths, including binary files
+- Files matching patterns in .gitignore are excluded
+- Files matching default ignore patterns are excluded
+- Files are sorted by Git change count (files with more changes are at the bottom)
+</notes>
+
+</file_summary>
+
+<directory_structure>
+data/
+  input_test.txt
+  output_text.txt
+include/
+  LlamaWrapper.h
+  TColor.h
+  TDatValue.h
+  TLetter.h
+  TParagraph.h
+  TProperties.h
+  TText.h
+  TTextLink.h
+  TTextMem.h
+  TWord.h
+models/
+  .gitkeep
+  README.md
+src/
+  CMakeLists.txt
+  LlamaWrapper.cpp
+  TColor.cpp
+  TLetter.cpp
+  TText.cpp
+  TTextLink.cpp
+tests/
+  CMakeLists.txt
+  test_main.cpp
+  test_memory.cpp
+  test_navigation.cpp
+ui/
+  CMakeLists.txt
+  main.cpp
+  mainwindow.cpp
+  mainwindow.h
+  mainwindow.ui
+.gitignore
+.gitmodules
+CMakeLists.txt
+README.md
+</directory_structure>
+
+<files>
+This section contains the contents of the repository's files.
+
+<file path="data/input_test.txt">
+
+</file>
+
+<file path="data/output_text.txt">
+
+</file>
+
+<file path="include/LlamaWrapper.h">
+
+</file>
+
+<file path="include/TColor.h">
+#pragma once
+
+class Color
+{
+    public:
+    char r;
+    char g;
+    char b;
+    Color(char r, char g, char b);
+};
+</file>
+
+<file path="include/TDatValue.h">
+
+</file>
+
+<file path="include/TLetter.h">
+#pragma once 
+#include "TProperties.h"
+
+class TLetter
+{
+    public:
+    TLetter* previous = nullptr;
+    TLetter* next = nullptr;
+    TProperties properties;
+    char getLetter();
+    void setBold();
+    void setItalic();
+    void setUnderlined();
+    void setColor(Color color);
+    void setColor(char r, char g, char b);
+    void setSize(uint8_t size);
+    void unplugBold();
+    void unplugItalic();
+    void unplugUnderlined();
+    TLetter(char letter, TProperties properties = TProperties());
+    private:
+    char letter;
+};
+</file>
+
+<file path="include/TParagraph.h">
+#pragma once
+#include "TWord.h"
+
+class TParagraph
+{
+    public:
+    TParagraph* previous = nullptr;
+    TParagraph* next = nullptr;
+    TWord* firstword = nullptr;
+};
+</file>
+
+<file path="include/TProperties.h">
+#pragma once
+#include "TColor.h"
+#include <cstdint>
+
+
+/**
+ * 0 - bold
+ * 1 - italic
+ * 2 - underline
+ */
+class TProperties
+{
+    public:
+    Color color = Color(0,0,0);
+    uint8_t flags = 0;
+    uint8_t size = 10;
+    uint64_t type = 0;
+};
+</file>
+
+<file path="include/TTextLink.h">
+
+</file>
+
+<file path="include/TTextMem.h">
+
+</file>
+
+<file path="include/TWord.h">
+#pragma once
+#include "TLetter.h"
+
+class TWord
+{
+    public:
+    TWord* previous = nullptr;
+    TWord* next = nullptr;
+    TLetter* firstletter = nullptr;
+};
+</file>
+
+<file path="models/.gitkeep">
+
+</file>
+
+<file path="models/README.md">
+
+</file>
+
+<file path="src/CMakeLists.txt">
+add_library(CoreLogic STATIC
+    TTextLink.cpp
+    TText.cpp
+    LlamaWrapper.cpp
+)
+
+target_link_libraries(CoreLogic PUBLIC project_includes)
+
+target_link_libraries(CoreLogic PRIVATE llama)
+
+target_link_libraries(CoreLogic PUBLIC Qt6::Core)
+set_target_properties(CoreLogic PROPERTIES POSITION_INDEPENDENT_CODE ON)
+</file>
+
+<file path="src/LlamaWrapper.cpp">
+#include "LlamaWrapper.h"
+</file>
+
+<file path="src/TColor.cpp">
+#include "TColor.h"
+
+Color::Color(char r, char g, char b) :
+r(r),g(g),b(b)
+{
+}
+</file>
+
+<file path="src/TLetter.cpp">
+#include "TLetter.h"
+
+char TLetter::getLetter()
+{
+    return letter;
+}
+
+void TLetter::setBold()
+{
+    properties.flags |= 1;
+}
+
+void TLetter::setItalic()
+{
+    properties.flags |= 1<<1;
+}
+
+void TLetter::setUnderlined()
+{
+    properties.flags |= 1<<2;
+}
+
+void TLetter::setColor(Color color)
+{
+    properties.color = color;
+}
+
+void TLetter::setColor(char r, char g, char b)
+{
+    properties.color = Color(r,g,b);
+}
+
+void TLetter::setSize(uint8_t size)
+{
+    properties.size = size;
+}
+
+void TLetter::unplugBold()
+{
+    properties.flags &= (255-1);
+}
+
+void TLetter::unplugItalic()
+{
+    properties.flags &= (255-(1<<1));
+}
+
+void TLetter::unplugUnderlined()
+{
+    properties.flags &= (255-(1<<2));
+}
+
+TLetter::TLetter(char letter, TProperties properties):
+letter(letter), properties(properties)
+{
+}
+</file>
+
+<file path="src/TText.cpp">
+#include "TText.h"
+</file>
+
+<file path="src/TTextLink.cpp">
+#include "TTextLink.h"
+</file>
+
+<file path="tests/CMakeLists.txt">
+add_executable(TextEditorTests
+    test_main.cpp
+    test_memory.cpp
+    test_navigation.cpp
+)
+
+target_link_libraries(TextEditorTests PRIVATE project_includes)
+
+target_link_libraries(TextEditorTests PRIVATE CoreLogic)
+
+target_link_libraries(TextEditorTests PRIVATE gtest gtest_main)
+
+include(GoogleTest)
+gtest_discover_tests(TextEditorTests)
+</file>
+
+<file path="tests/test_main.cpp">
+
+</file>
+
+<file path="tests/test_memory.cpp">
+
+</file>
+
+<file path="tests/test_navigation.cpp">
+#include "TText.h"
+</file>
+
+<file path="ui/CMakeLists.txt">
+qt_add_executable(TextEditorAI
+    main.cpp
+    mainwindow.cpp
+    mainwindow.h
+    mainwindow.ui
+)
+
+target_link_libraries(TextEditorAI PRIVATE project_includes)
+
+target_link_libraries(TextEditorAI PRIVATE CoreLogic)
+
+target_link_libraries(TextEditorAI PRIVATE
+    Qt6::Widgets
+    Qt6::Gui
+    Qt6::Core
+)
+
+set_target_properties(TextEditorAI PROPERTIES
+    WIN32_EXECUTABLE ON
+    MACOSX_BUNDLE ON
+)
+</file>
+
+<file path="ui/main.cpp">
+
+</file>
+
+<file path="ui/mainwindow.cpp">
+#include "mainwindow.h"
+#include "./ui_mainwindow.h" // Этот файл генерируется автоматически из .ui
+#include <QApplication>
+
+MainWindow::MainWindow(QWidget *parent)
+    : QMainWindow(parent)
+    , ui(new Ui::MainWindow)
+{
+    ui->setupUi(this);
+}
+
+MainWindow::~MainWindow() {
+    delete ui;
+}
+
+// Функцию main лучше оставить здесь, раз у тебя такая структура в CMake
+int main(int argc, char *argv[]) {
+    QApplication a(argc, argv);
+    MainWindow w;
+    w.show();
+    return a.exec();
+}
+</file>
+
+<file path="ui/mainwindow.h">
+#ifndef MAINWINDOW_H
+#define MAINWINDOW_H
+
+#include <QMainWindow>
+
+QT_BEGIN_NAMESPACE
+namespace Ui { class MainWindow; }
+QT_END_NAMESPACE
+
+class MainWindow : public QMainWindow {
+    Q_OBJECT
+
+public:
+    MainWindow(QWidget *parent = nullptr);
+    ~MainWindow();
+
+private:
+    Ui::MainWindow *ui;
+};
+
+#endif // MAINWINDOW_H
+</file>
+
+<file path="ui/mainwindow.ui">
+<?xml version="1.0" encoding="UTF-8"?><ui version="4.0"><class>MainWindow</class><widget class="QMainWindow" name="MainWindow"><property name="windowTitle"><string>TextEditor2077</string></property><widget class="QWidget" name="centralwidget"/><widget class="QMenuBar" name="menubar"/><widget class="QStatusBar" name="statusbar"/></widget><resources/><connections/></ui>
+</file>
+
+<file path=".gitmodules">
+[submodule "thirdparty/llama.cpp"]
+	path = thirdparty/llama.cpp
+	url = https://github.com/ggerganov/llama.cpp
+[submodule "thirdparty/googletest"]
+	path = thirdparty/googletest
+	url = https://github.com/google/googletest
+</file>
+
+<file path="CMakeLists.txt">
+cmake_minimum_required(VERSION 3.16)
+
+project(TextEditor2077 VERSION 1.0 LANGUAGES CXX C)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+set(CMAKE_AUTOMOC ON)
+set(CMAKE_AUTOUIC ON)
+set(CMAKE_AUTORCC ON)
+
+find_package(Qt6 REQUIRED COMPONENTS Widgets Core Gui)
+
+set(LLAMA_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(LLAMA_BUILD_SERVER OFF CACHE BOOL "" FORCE)
+set(LLAMA_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+
+add_subdirectory(thirdparty/llama.cpp)
+add_subdirectory(thirdparty/googletest)
+
+add_library(project_warnings INTERFACE)
+add_library(project_includes INTERFACE)
+target_include_directories(project_includes INTERFACE 
+    ${CMAKE_CURRENT_SOURCE_DIR}/include
+)
+
+add_subdirectory(src)
+add_subdirectory(ui)
+add_subdirectory(tests)
+
+message(STATUS "Project: ${PROJECT_NAME}")
+message(STATUS "Qt6 Version: ${Qt6_VERSION}")
+</file>
+
+<file path="README.md">
+# TextEditor2077
+Laboratory work No. 6 Text editing (hierarchical linked list)
+</file>
+
+<file path="include/TText.h">
+#pragma once
+#include "TParagraph.h"
+
+class TText
+{
+    public:
+    TParagraph* firstparagraph = nullptr;
+};
+</file>
+
+<file path=".gitignore">
+# Prerequisites
+*.d
+
+# Compiled Object files
+*.slo
+*.lo
+*.o
+*.obj
+
+# Precompiled Headers
+*.gch
+*.pch
+
+# Linker files
+*.ilk
+
+# Debugger Files
+*.pdb
+
+# Compiled Dynamic libraries
+*.so
+*.dylib
+*.dll
+
+# Fortran module files
+*.mod
+*.smod
+
+# Compiled Static libraries
+*.lai
+*.la
+*.a
+*.lib
+
+# Executables
+*.exe
+*.out
+*.app
+
+# debug information files
+*.dwo
+
+build/
+out/
+.cache/
+CMakeCache.txt
+CMakeFiles/
+</file>
+
+</files>
