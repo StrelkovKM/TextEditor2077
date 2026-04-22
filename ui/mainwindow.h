@@ -2,6 +2,7 @@
 #define MAINWINDOW_H
 
 #include <QMainWindow>
+#include "LlamaWrapper.h"
 
 QT_BEGIN_NAMESPACE
 namespace Ui { class MainWindow; }
@@ -14,8 +15,13 @@ public:
     MainWindow(QWidget *parent = nullptr);
     ~MainWindow();
 
+private slots:
+    void askAI();
+
 private:
-    Ui::MainWindow *ui;
+    Ui::MainWindow *ui; 
+    
+    LlamaWrapper *aiWrapper;
 };
 
 #endif // MAINWINDOW_H
