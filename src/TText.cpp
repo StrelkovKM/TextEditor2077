@@ -140,7 +140,71 @@ void TText::SaveToFile(const std::string& filename) {
         // std::cerr << "Ошибка сохранения: " << e.what() << std::endl;
     }
 }
-void TText::LoadFromFile(const std::string& filename) {
+
+TTextIterator TText::deleteLetter(TTextIterator &letter)
+{
+    if (!letter) {
+        return TTextIterator(nullptr, nullptr, nullptr);
+    }
+
+    TParagraph* p = letter.GetParagraph();
+    TWord* w = letter.GetWord();
+    TLetter* l = letter.GetLetter();
+
+    TTextIterator nextIt = letter;
+    ++nextIt;
+
+    if (l->previous) {
+        l->previous->next = l->next;
+    } else {
+        w->firstletter = l->next;
+    }
+
+    if (l->next) {
+        l->next->previous = l->previous;
+    } else {
+        w->lastletter = l->previous;
+    }
+
+    delete l;
+
+    if (!w->firstletter) {
+        if (w->previous) {
+            w->previous->next = w->next;
+        } else {
+            p->firstword = w->next;
+        }
+
+        if (w->next) {
+            w->next->previous = w->previous;
+        } else {
+            p->lastword = w->previous;
+        }
+
+        delete w;
+
+        if (!p->firstword) {
+            if (p->previous) {
+                p->previous->next = p->next;
+            } else {
+                firstparagraph = p->next;
+            }
+
+            if (p->next) {
+                p->next->previous = p->previous;
+            } else {
+                lastparagraph = p->previous;
+            }
+
+            delete p;
+        }
+    }
+
+    return nextIt;
+}
+
+void TText::LoadFromFile(const std::string &filename)
+{
     // В идеале тут должен быть вызов деструктора или метода Clear() для очистки старого дерева
     firstparagraph = nullptr; 
     

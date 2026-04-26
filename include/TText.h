@@ -19,6 +19,7 @@ public:
     TTextIterator end() const {
         return TTextIterator(nullptr, nullptr, nullptr);
     }
+    TTextIterator deleteLetter(TTextIterator& letter);
     void LoadFromFile(const std::string& filename);
     void DeleteByteAt(int targetOffset);
     void SaveToFile(const std::string& filename);
