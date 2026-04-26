@@ -2,9 +2,8 @@
 #define MAINWINDOW_H
 
 #include <QMainWindow>
-#include <QKeyEvent> 
-#include "../include/LlamaWrapper.h"
-#include "../include/TText.h"
+#include "LlamaWrapper.h"
+#include "TText.h"
 
 QT_BEGIN_NAMESPACE
 namespace Ui { class MainWindow; }
@@ -18,21 +17,23 @@ public:
     ~MainWindow();
 
 protected:
-    // Метод для перехвата нажатий клавиш в редакторе
     bool eventFilter(QObject *obj, QEvent *event) override;
 
 private slots:
     void askAI();
+    void openFile();
+    void saveFile();
+    void showSearchDialog(); 
+    void findNext();
 
 private:
     Ui::MainWindow *ui; 
     LlamaWrapper *aiWrapper;
-    
-    // Экземпляр твоего текста
     TText *coreDocument; 
     
-    // Метод для вывода текста из TText на экран
-    void renderTextFromCore();
+    QString lastSearchText;
+    
+    void renderTextFromCore(int cursorPosition = -1);
 };
 
 #endif // MAINWINDOW_H

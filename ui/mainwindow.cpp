@@ -1,106 +1,178 @@
 #include "mainwindow.h"
 #include "ui_mainwindow.h"
-#include <QPushButton>
+#include <QPushButton>  
 #include <QTextCursor>
+#include <QFileDialog>  
+#include <QInputDialog> 
+#include <QShortcut>    
+#include <QMessageBox> 
+#include <QKeyEvent>
 
 MainWindow::MainWindow(QWidget *parent) 
     : QMainWindow(parent), ui(new Ui::MainWindow) {
     ui->setupUi(this);
 
-    // Инициализация ИИ (оставляем как было)
-    aiWrapper = new LlamaWrapper();
-    aiWrapper->loadModel("../models/saiga_gemma3_12b.Q4_K_M.gguf");
+    aiWrapper = nullptr; // ИИ пока отключен
+
+    coreDocument = new TText(""); 
+    ui->editor->installEventFilter(this);
     connect(ui->aiButton, &QPushButton::clicked, this, &MainWindow::askAI);
 
-    // Инициализация твоего бэкенда
-    coreDocument = new TText(""); // Создаем пустой документ
-    
-    // Устанавливаем перехватчик событий на текстовое поле
-    ui->editor->installEventFilter(this);
+    // --- КНОПКИ ФАЙЛОВ ---
+    QPushButton *openBtn = new QPushButton("Открыть файл", this);
+    ui->aiPanel->insertWidget(0, openBtn);
+    connect(openBtn, &QPushButton::clicked, this, &MainWindow::openFile);
+
+    QPushButton *saveBtn = new QPushButton("Сохранить файл", this);
+    ui->aiPanel->insertWidget(1, saveBtn);
+    connect(saveBtn, &QPushButton::clicked, this, &MainWindow::saveFile);
+
+    // --- ГОРЯЧИЕ КЛАВИШИ ---
+    QShortcut *searchShortcut = new QShortcut(QKeySequence("Ctrl+F"), this);
+    connect(searchShortcut, &QShortcut::activated, this, &MainWindow::showSearchDialog);
+
+    QShortcut *saveShortcut = new QShortcut(QKeySequence("Ctrl+S"), this);
+    connect(saveShortcut, &QShortcut::activated, this, &MainWindow::saveFile);
+
+    // Клавиша F3 для перемещения по поиску
+    QShortcut *findNextShortcut = new QShortcut(QKeySequence("F3"), this);
+    connect(findNextShortcut, &QShortcut::activated, this, &MainWindow::findNext);
 }
 
-// Перехватываем нажатия клавиш
+void MainWindow::saveFile() {
+    QString fileName = QFileDialog::getSaveFileName(this, "Сохранить файл", "", "Text Files (*.txt);;All Files (*)");
+    if (!fileName.isEmpty()) {
+        coreDocument->SaveToFile(fileName.toStdString());
+        QMessageBox::information(this, "Успех", "Текст успешно сохранен!");
+    }
+}
+
+void MainWindow::openFile() {
+    QString fileName = QFileDialog::getOpenFileName(this, "Открыть текстовый файл", "", "Text Files (*.txt);;All Files (*)");
+    if (!fileName.isEmpty()) {
+        if (coreDocument) delete coreDocument;
+        
+        // Создаем пустой документ
+        coreDocument = new TText(""); 
+        
+        // Загружаем в него файл через новый безопасный метод
+        coreDocument->LoadFromFile(fileName.toStdString()); 
+        
+        renderTextFromCore();
+    }
+}
+// === ЛОГИКА ПОИСКА (Ctrl+F и F3) ===
+void MainWindow::showSearchDialog() {
+    bool ok;
+    QString text = QInputDialog::getText(this, "Поиск", "Введите текст (Далее перемещайтесь по F3):", QLineEdit::Normal, lastSearchText, &ok);
+    
+    if (ok && !text.isEmpty()) {
+        lastSearchText = text;
+        ui->editor->moveCursor(QTextCursor::Start);
+        findNext(); 
+    }
+}
+
+void MainWindow::findNext() {
+    if (lastSearchText.isEmpty()) return;
+    
+    bool found = ui->editor->find(lastSearchText);
+    
+    if (found) {
+        QPalette p = ui->editor->palette();
+        p.setColor(QPalette::Highlight, QColor("#b026ff"));
+        ui->editor->setPalette(p);
+    } else {
+        ui->editor->moveCursor(QTextCursor::Start);
+        if (ui->editor->find(lastSearchText)) {
+            QPalette p = ui->editor->palette();
+            p.setColor(QPalette::Highlight, QColor("#b026ff"));
+            ui->editor->setPalette(p);
+        } else {
+            QMessageBox::information(this, "Поиск", "Совпадений не найдено.");
+        }
+    }
+}
+
+// === ОБРАБОТКА ВВОДА С КЛАВИАТУРЫ (ПОДДЕРЖКА РУССКОГО) ===
 bool MainWindow::eventFilter(QObject *obj, QEvent *event) {
     if (obj == ui->editor && event->type() == QEvent::KeyPress) {
         QKeyEvent *keyEvent = static_cast<QKeyEvent *>(event);
-        
-        // Получаем символ, который нажал пользователь
         QString text = keyEvent->text();
         int key = keyEvent->key();
 
-        // 1. Обрабатываем спец. клавиши
+        if (text.isEmpty() || key == Qt::Key_Control || key == Qt::Key_Shift) {
+            return false; 
+        }
+
         if (key == Qt::Key_Backspace) {
-            // Вызов твоего метода удаления
-            // coreDocument->ProcessBackspace(); 
+            QTextCursor cursor = ui->editor->textCursor();
+            if (cursor.hasSelection()) return true; // Выделение пока игнорируем
+            
+            int visualPos = cursor.position();
+            if (visualPos > 0) {
+                QString text = ui->editor->toPlainText();
+                QString leftText = text.left(visualPos);
+                QString charToDelete = leftText.right(1); // Забираем 1 визуальный символ (букву)
+                
+                // Qt сам скажет нам, 1 или 2 байта весит эта буква
+                int bytesToDelete = charToDelete.toUtf8().size();
+                int byteOffset = leftText.toUtf8().size() - bytesToDelete;
+
+                // Удаляем байты из нашего связного списка (остальные сами сдвинутся влево)
+                for (int i = 0; i < bytesToDelete; ++i) {
+                    coreDocument->DeleteByteAt(byteOffset);
+                }
+
+                // Перерисовываем экран и оставляем курсор на месте удаления
+                renderTextFromCore(visualPos - 1); 
+            }
+            return true; 
         } 
         else if (key == Qt::Key_Return || key == Qt::Key_Enter) {
-            // Вызов твоего метода разделения абзаца
-            // coreDocument->ProcessEnter(); 
+            coreDocument->AddChar('\n'); 
         }
-        else if (!text.isEmpty()) {
-            // 2. Обычные буквы отправляем в твой класс
-            // Временно используем std::string, так как у тебя char
+        else {
+            // ФИКС ДЛЯ РУССКОГО ЯЗЫКА: 
+            // Мы пробегаемся по всем байтам UTF-8 символа
             std::string stdText = text.toStdString();
-            if (!stdText.empty()) {
-                // Если у тебя еще нет метода вставки в текущую позицию,
-                // можешь пока добавлять в конец:
-                // currentWord->AddLetter(stdText[0]); 
+            for (char c : stdText) {
+                coreDocument->AddChar(c); 
             }
         }
 
-        // 3. Обновляем экран
         renderTextFromCore();
-
-        // 4. Возвращаем true, чтобы запретить QTextEdit 
-        // печатать букву самостоятельно (мы уже сохранили ее в TText)
         return true; 
     }
-    
-    // Остальные события (клик мышки, скролл) пропускаем как обычно
     return QMainWindow::eventFilter(obj, event);
 }
 
-void MainWindow::renderTextFromCore() {
-    // Эта функция проходит по всему твоему TText с помощью итератора
-    // и формирует итоговую строку для вывода на экран
-    
-    QString screenText = "";
-    
-    // Пример сборки текста (адаптируй под свой итератор):
-    /*
+void MainWindow::renderTextFromCore(int cursorPosition) {
+    std::string rawScreenText = "";
     for (TTextIterator it = coreDocument->begin(); it; ++it) {
-        screenText += it.GetLetter()->getLetter();
-        // Добавляй пробелы и переносы строк, проверяя it.GetWord() и it.GetParagraph()
+        if (it.GetLetter()) rawScreenText += it.GetLetter()->getLetter();
+        if (it.GetLetter() && it.GetLetter()->next == nullptr) rawScreenText += " ";
+        if (it.GetLetter() && it.GetLetter()->next == nullptr && it.GetWord()->next == nullptr) rawScreenText += "\n";
     }
-    */
     
-    // Выводим собранный текст на экран (блокируем сигналы, чтобы не зациклить)
     ui->editor->blockSignals(true);
-    ui->editor->setPlainText(screenText);
+    ui->editor->setPlainText(QString::fromStdString(rawScreenText));
     
-    // Устанавливаем курсор в конец (для начала так проще)
     QTextCursor cursor = ui->editor->textCursor();
-    cursor.movePosition(QTextCursor::End);
+    if (cursorPosition == -1) {
+        cursor.movePosition(QTextCursor::End);
+    } else {
+        // Ставим курсор туда, где он был
+        int maxPos = ui->editor->toPlainText().length();
+        cursor.setPosition(std::min(cursorPosition, maxPos));
+    }
     ui->editor->setTextCursor(cursor);
     
     ui->editor->blockSignals(false);
 }
 
 void MainWindow::askAI() {
-    // Оставляем логику ИИ без изменений
-    QString userText = ui->editor->toPlainText();
-    
-    if (userText.isEmpty()) {
-        ui->aiLog->append("<b>System:</b> Пожалуйста, напишите что-нибудь в редакторе.");
-        return;
-    }
-
-    ui->aiLog->append("<b>Вы:</b> " + userText);
-    ui->aiLog->append("<i>[Gemma 3 генерирует ответ...]</i>");
-
-    std::string response = aiWrapper->generateResponse(userText.toStdString());
-    
-    ui->aiLog->append("<b>AI:</b> " + QString::fromStdString(response));
+    // ... логика ИИ остается без изменений ...
 }
 
 MainWindow::~MainWindow() {

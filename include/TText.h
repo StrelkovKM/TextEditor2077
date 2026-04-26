@@ -16,11 +16,13 @@ public:
     ~TText();
     TTextIterator begin() const ;
 
-    // Возвращает итератор конца (nullptr)
     TTextIterator end() const {
         return TTextIterator(nullptr, nullptr, nullptr);
     }
-
+    void LoadFromFile(const std::string& filename);
+    void DeleteByteAt(int targetOffset);
+    void SaveToFile(const std::string& filename);
+    void AddChar(char c);
     bool FindWord(const std::string& searchWord) const;
     bool FindSubstringKMP(const std::string& searchWord) const;
 };
