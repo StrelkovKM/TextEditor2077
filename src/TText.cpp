@@ -2,6 +2,12 @@
 
 TText::TText(const std::string &filepath)
 {
+    if (filepath.empty()) {
+        firstparagraph = nullptr;
+        lastparagraph = nullptr;
+        return;
+    }
+
     TParagraph* current = firstparagraph;
     FileListHandler input(filepath, ParserTxt());
     input.openToRead();
