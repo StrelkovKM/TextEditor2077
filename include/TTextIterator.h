@@ -16,6 +16,10 @@ public:
 
     operator bool() const { return l != nullptr; }
 
+    TParagraph* GetParagraph() const { return p; }
+    TWord* GetWord() const { return w; }
+    TLetter* GetLetter() const { return l; }
+    
     bool operator==(const TTextIterator& other) const { return l == other.l; }
     bool operator!=(const TTextIterator& other) const { return l != other.l; }
 

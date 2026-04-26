@@ -38,68 +38,79 @@ TText::~TText()
     lastparagraph = nullptr;
 }
 
-void TText::Reset()
+TTextIterator TText::begin() const
 {
-    currentParagraph = firstparagraph;
-    if (currentParagraph != nullptr) 
-    {
-        currentWord = currentParagraph->firstword;
-        if (currentWord != nullptr) 
-            currentLetter = currentWord->firstletter;
-        else 
-            currentLetter = nullptr;
-    } 
-    else 
-    {
-        currentWord = nullptr;
-        currentLetter = nullptr;
+    TParagraph* currP = firstparagraph;
+    while (currP) {
+        TWord* currW = currP->firstword;
+        while (currW) {
+            TLetter* currL = currW->firstletter;
+            if (currL) return TTextIterator(currP, currW, currL);
+            currW = currW->next;
+        }
+        currP = currP->next;
     }
+    return TTextIterator(nullptr, nullptr, nullptr);
 }
 
-bool TText::GoNextLetter() 
+bool TText::FindWord(const std::string& searchWord) const
 {
-    if (currentLetter != nullptr && currentLetter->next != nullptr)
+    TWord* lastCheckedWord = nullptr;
+
+    for (TTextIterator it = begin(); it; ++it) 
     {
-        currentLetter = currentLetter->next;
-        return true;
-    }
-    return GoNextWord();
-}
-bool TText::GoNextWord() 
-{
-    if (currentWord != nullptr && currentWord->next != nullptr) 
-    {
-        currentWord = currentWord->next;
-        currentLetter = currentWord->firstletter;
-        return true;
+        TWord* currentWord = it.GetWord();
+
+        if (currentWord != nullptr && currentWord != lastCheckedWord) 
+        {
+            if (currentWord->ToString() == searchWord) {
+                return true; 
+            }
+            lastCheckedWord = currentWord;
+        }
     }
     
+    return false; 
+}
 
-    if (currentParagraph != nullptr && currentParagraph->next != nullptr) 
+std::vector<int> ComputePrefixFunction(const std::string& pattern) {
+    int m = pattern.length();
+    std::vector<int> pi(m, 0);
+    for (int i = 1, j = 0; i < m; ++i) {
+        while (j > 0 && pattern[i] != pattern[j]) {
+            j = pi[j - 1];
+        }
+        if (pattern[i] == pattern[j]) {
+            j++;
+        }
+        pi[i] = j;
+    }
+    return pi;
+}
+
+bool TText::FindSubstringKMP(const std::string& searchWord) const 
+{
+    if (searchWord.empty()) return false;
+    
+    std::vector<int> pi = ComputePrefixFunction(searchWord);
+    int j = 0; 
+    
+    for (TTextIterator it = begin(); it; ++it) 
     {
-        currentParagraph = currentParagraph->next;
-        currentWord = currentParagraph->firstword;
-        if (currentWord != nullptr) 
-        {
-            currentLetter = currentWord->firstletter;
+        char currentChar = it->getLetter();
+        
+        while (j > 0 && currentChar != searchWord[j]) {
+            j = pi[j - 1];
+        }
+        
+        if (currentChar == searchWord[j]) {
+            j++;
+        }
+        
+        if (j == searchWord.length()) {
             return true;
         }
     }
-
-    return false; 
-}
-
-bool TText::FindWord(const std::string& searchWord)
-{
-    Reset(); 
     
-    while (currentWord != nullptr) 
-    {
-        if (currentWord->ToString() == searchWord)
-            return true; 
-        if (!GoNextWord())
-            break;
-    }
-    
-    return false; 
+    return false;
 }

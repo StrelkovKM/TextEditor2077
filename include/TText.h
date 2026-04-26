@@ -4,6 +4,7 @@
 #include "FileListHandler.h"
 #include "IParser.h"
 #include "ParserTxt.h"
+#include "TTextIterator.h"
 
 class TText
 {
@@ -13,9 +14,13 @@ public:
 
     TText(const std::string& filepath);
     ~TText();
-    void Reset(); 
-    bool GoNextLetter(); 
-    bool GoNextWord();  
+    TTextIterator begin() const ;
 
-    bool FindWord(const std::string& searchWord); 
+    // Возвращает итератор конца (nullptr)
+    TTextIterator end() const {
+        return TTextIterator(nullptr, nullptr, nullptr);
+    }
+
+    bool FindWord(const std::string& searchWord) const;
+    bool FindSubstringKMP(const std::string& searchWord) const;
 };
