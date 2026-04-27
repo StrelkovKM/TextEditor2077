@@ -18,6 +18,7 @@ class TLetter
     void unplugItalic();
     void unplugUnderlined();
     TLetter(char letter, TProperties properties = TProperties());
+    ~TLetter() = default;
     private:
     char letter;
 };

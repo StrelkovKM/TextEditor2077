@@ -1,0 +1,1380 @@
+This file is a merged representation of the entire codebase, combined into a single document by Repomix.
+
+<file_summary>
+This section contains a summary of this file.
+
+<purpose>
+This file contains a packed representation of the entire repository's contents.
+It is designed to be easily consumable by AI systems for analysis, code review,
+or other automated processes.
+</purpose>
+
+<file_format>
+The content is organized as follows:
+1. This summary section
+2. Repository information
+3. Directory structure
+4. Repository files (if enabled)
+5. Multiple file entries, each consisting of:
+  - File path as an attribute
+  - Full contents of the file
+</file_format>
+
+<usage_guidelines>
+- This file should be treated as read-only. Any changes should be made to the
+  original repository files, not this packed version.
+- When processing this file, use the file path to distinguish
+  between different files in the repository.
+- Be aware that this file may contain sensitive information. Handle it with
+  the same level of security as you would the original repository.
+</usage_guidelines>
+
+<notes>
+- Some files may have been excluded based on .gitignore rules and Repomix's configuration
+- Binary files are not included in this packed representation. Please refer to the Repository Structure section for a complete list of file paths, including binary files
+- Files matching patterns in .gitignore are excluded
+- Files matching default ignore patterns are excluded
+- Files are sorted by Git change count (files with more changes are at the bottom)
+</notes>
+
+</file_summary>
+
+<directory_structure>
+data/
+  input_test.txt
+  output_text.txt
+include/
+  FileListHandler.h
+  IListHandler.h
+  IParser.h
+  LlamaWrapper.h
+  ParserTxt.h
+  TColor.h
+  TDatValue.h
+  TLetter.h
+  TParagraph.h
+  TProperties.h
+  TText.h
+  TTextIterator.h
+  TTextLink.h
+  TTextMem.h
+  TWord.h
+models/
+  .gitkeep
+  README.md
+src/
+  CMakeLists.txt
+  FileListHandler.cpp
+  IListHandler.cpp
+  LlamaWrapper.cpp
+  ParserTxt.cpp
+  TColor.cpp
+  TLetter.cpp
+  TParagraph.cpp
+  TText.cpp
+  TTextLink.cpp
+  TWord.cpp
+tests/
+  CMakeLists.txt
+  test_main.cpp
+  test_memory.cpp
+  test_navigation.cpp
+ui/
+  CMakeLists.txt
+  main.cpp
+  mainwindow.cpp
+  mainwindow.h
+  mainwindow.ui
+.gitignore
+.gitmodules
+CMakeLists.txt
+README.md
+</directory_structure>
+
+<files>
+This section contains the contents of the repository's files.
+
+<file path="data/input_test.txt">
+
+</file>
+
+<file path="data/output_text.txt">
+
+</file>
+
+<file path="include/FileListHandler.h">
+#pragma once
+#include <string>
+#include <cstring>
+#include <fstream>
+#include <filesystem>
+#include <sstream>
+#include <limits>
+
+#include "IListHandler.h"
+
+/**
+ * @class FileListHandler
+ * @brief Handles buffered read and write operations for local files.
+ *
+ * Processes large files in chunks to minimize memory consumption, 
+ * using an injected parser to extract string boundaries.
+ */
+class FileListHandler : public IListHandler
+{
+protected:
+    FileConfig file_config;
+    std::fstream fd;
+    std::string write_buffer; // Buffer for write performance optimization
+public:
+    FileListHandler(const std::string &filepath, const IParser& parser_);
+    FileListHandler(const ISourceConfig& data, const IParser& parser_);
+    void openToRead(std::intmax_t custom_capacity = 0);
+    void openToWrite();
+    /**
+     * Clears the flags, closes @param fd and delete @param buffer
+     */
+    void finalize() override;
+    void cleanApp() override;
+    bool isDone();
+    std::vector<std::string_view> read();
+    void write(const bou_t &boundaries);
+    FileConfig& getConfig() override;
+
+    std::uintmax_t getSize();
+    std::string getName();
+    std::string getPath();
+    std::unique_ptr<IListHandler> clone(const ISourceConfig& data) const;
+
+    virtual ~FileListHandler() = default;
+};
+</file>
+
+<file path="include/IListHandler.h">
+#pragma once
+#include <iostream>
+#include <vector>
+#include <random>
+#include <cstdint>
+#include <algorithm>
+#include <memory>
+#include <unistd.h>
+#include <sys/resource.h>
+#include <cstring>
+#include <fstream>
+#include <stdexcept>
+#include <string>
+#include <sstream>
+#include "IParser.h"
+
+/**
+ * @struct ISourceConfig
+ * @brief Abstract base structure for data source configuration.
+ * @details Allows polymorphic passing of configuration parameters (like file paths 
+ * or network credentials) to factory methods and clones without breaking the I/O interface.
+ */
+
+struct ISourceConfig
+{
+    virtual ~ISourceConfig() = default; 
+};
+
+/**
+ * @struct FileConfig
+ * @brief Configuration structure for local file system sources.
+ * @details Contains the physical file path required to open a local file descriptor.
+ */
+
+struct FileConfig : public ISourceConfig
+{
+    std::string file_path;
+    void setFilePath(const std::string new_file_path){file_path = new_file_path;}
+    FileConfig() = default;
+    FileConfig(const std::string& path) : file_path(path) {}
+};
+
+/**
+ * @struct S3Config
+ * @brief Configuration structure for S3-compatible cloud storage sources.
+ * @details Contains all necessary parameters to initialize an AWS S3 Client, 
+ * including bucket names, object keys, endpoints, and authentication credentials.
+ */
+struct S3Config : public ISourceConfig
+{
+    std::string bucket_name;
+    std::string key;
+    std::string end_point;
+    std::string access_key;
+    std::string region;
+    std::string secret_key;
+    bool use_https;
+    void setKey(const std::string new_key){key = new_key;}
+    S3Config() = default;
+
+    S3Config(const std::string& end_point_,
+             const std::string& access_key_,
+             const std::string& secret_key_,
+             bool use_https_,
+             const std::string& region_,
+             const std::string& key_,
+             const std::string& bucket_name_)
+        :
+          bucket_name(bucket_name_),
+          key(key_),
+          end_point(end_point_),
+          access_key(access_key_),
+          region(region_),
+          secret_key(secret_key_),
+          use_https(use_https_)
+    {
+    }
+};
+
+/**
+ * @interface IListHandler
+ * @brief Abstract base interface defining the contract for all data I/O.
+ * * @details This interface hides the complexity of the underlying storage medium 
+ * (local disk and cloud storage).
+ */
+class IListHandler
+{
+protected:
+    std::unique_ptr<IParser> parser;
+    Buffer buffer;
+public:
+    using bou_t = std::vector<std::string_view>;
+
+    IListHandler(const IParser& parser_);
+    virtual void openToRead(intmax_t custom_capacity = 0) = 0;
+    virtual void openToWrite() = 0;
+    virtual void finalize() = 0;
+    virtual void cleanApp() = 0;//Deletes file
+    virtual bool isDone() = 0;//Returns true if the end of the file has been reached
+    virtual std::vector<std::string_view> read() = 0; // Read part of file and splits in strings
+    virtual void write(const bou_t &boundaries) = 0;
+    /**
+     * Returns the quarter of available RAM
+     */ 
+    std::uintmax_t getMaxCapacity();
+    virtual std::uintmax_t getSize() = 0;
+    virtual std::string getName() = 0;
+    std::string getType();
+    virtual std::string getPath() = 0;
+    virtual ISourceConfig& getConfig() = 0;
+    virtual std::unique_ptr<IListHandler> clone(const ISourceConfig& data) const = 0;
+
+    virtual ~IListHandler() = default;
+};
+</file>
+
+<file path="include/IParser.h">
+#pragma once
+#include <string>
+#include <vector>
+#include <string_view>
+#include <cstdint>
+#include <cstring>
+#include <memory>
+#include <stdexcept>
+
+struct Buffer
+{
+    char *data;
+    uintmax_t capacity;
+    uintmax_t size;
+
+    Buffer() : data(nullptr), capacity(0), size(0)
+    {
+    }
+
+    Buffer(uintmax_t capacity_) : capacity(capacity_), size(0)
+    {
+        data = new char[capacity];
+    }
+
+    void reserve(uintmax_t new_capacity)
+    {
+        if (new_capacity <= capacity)
+            return;
+
+        char *new_data = new char[new_capacity];
+        if (size > 0 && data != nullptr) 
+            std::memmove(new_data, data, size);
+        if (data)
+            delete[] data;
+        data = new_data;
+        capacity = new_capacity;
+    }
+
+    ~Buffer()
+    {
+        if (data)
+            delete[] data;
+        size = 0;
+        capacity = 0;
+    }
+};
+
+class IParser
+{
+public:
+    virtual std::vector<std::string_view> splitBuffer(Buffer& buffer) const = 0;
+    virtual bool checkFormat(std::string_view line) const = 0;
+    virtual std::string getType() const = 0;
+    virtual std::unique_ptr<IParser> clone() const = 0;
+};
+</file>
+
+<file path="include/LlamaWrapper.h">
+
+</file>
+
+<file path="include/ParserTxt.h">
+#pragma once
+#include "IParser.h"
+
+class ParserTxt : public IParser
+{
+public:
+    std::vector<std::string_view> splitBuffer(Buffer& buffer) const;
+    bool checkFormat(std::string_view line) const;
+    std::string getType() const;
+    std::unique_ptr<IParser> clone() const;
+};
+</file>
+
+<file path="include/TDatValue.h">
+
+</file>
+
+<file path="include/TTextIterator.h">
+#include "TParagraph.h"
+#include "TWord.h"
+#include "TLetter.h"
+
+class TTextIterator {
+private:
+    TParagraph* p = nullptr;
+    TWord* w      = nullptr;
+    TLetter* l    = nullptr;
+
+public:
+    TTextIterator(TParagraph* _p, TWord* _w, TLetter* _l) : p(_p), w(_w), l(_l) {}
+
+    TLetter& operator*() const { return *l; }
+    TLetter* operator->() const { return l; }
+
+    operator bool() const { return l != nullptr; }
+
+    bool operator==(const TTextIterator& other) const { return l == other.l; }
+    bool operator!=(const TTextIterator& other) const { return l != other.l; }
+
+    TTextIterator& operator++() {
+        if (!l) return *this;
+
+        if (l->next) {
+            l = l->next;
+            return *this;
+        }
+
+        TWord* nextW = w->next;
+        while (nextW) {
+            if (nextW->firstletter) {
+                w = nextW;
+                l = w->firstletter;
+                return *this;
+            }
+            nextW = nextW->next;
+        }
+
+        TParagraph* nextP = p->next;
+        while (nextP) {
+            TWord* firstW = nextP->firstword;
+            while (firstW) {
+                if (firstW->firstletter) {
+                    p = nextP;
+                    w = firstW;
+                    l = w->firstletter;
+                    return *this;
+                }
+                firstW = firstW->next;
+            }
+            nextP = nextP->next;
+        }
+
+        l = nullptr;
+        return *this;
+    }
+
+
+    TTextIterator& operator--() {
+        if (!l) return *this;
+
+
+        if (l->previous) {
+            l = l->previous;
+            return *this;
+        }
+
+
+        TWord* prevW = w->previous;
+        while (prevW) {
+            if (prevW->lastletter) {
+                w = prevW;
+                l = w->lastletter;
+                return *this;
+            }
+            prevW = prevW->previous;
+        }
+
+
+        TParagraph* prevP = p->previous;
+        while (prevP) {
+            TWord* lastW = prevP->lastword;
+            while (lastW) {
+                if (lastW->lastletter) {
+                    p = prevP;
+                    w = lastW;
+                    l = w->lastletter;
+                    return *this;
+                }
+                lastW = lastW->previous;
+            }
+            prevP = prevP->previous;
+        }
+
+        return *this;
+    }
+};
+</file>
+
+<file path="include/TTextLink.h">
+
+</file>
+
+<file path="include/TTextMem.h">
+
+</file>
+
+<file path="models/.gitkeep">
+
+</file>
+
+<file path="models/README.md">
+
+</file>
+
+<file path="src/FileListHandler.cpp">
+#include "FileListHandler.h"
+
+FileListHandler::FileListHandler(const std::string &filepath, const IParser& parser_) : IListHandler(parser_)
+{
+    file_config = FileConfig(filepath);
+}
+
+FileListHandler::FileListHandler(const ISourceConfig& data, const IParser& parser_) : IListHandler(parser_)
+{
+    try
+    {
+        const FileConfig& f_config = dynamic_cast<const FileConfig&>(data);
+        file_config = f_config;
+    }
+    catch(const std::exception& e)
+    {
+        throw std::invalid_argument("Expected FileConfig, but received a different ISourceConfig");
+    }
+}
+
+void FileListHandler::openToRead(std::intmax_t custom_capacity)
+{
+    fd.open(file_config.file_path, std::ios::in | std::ios::binary);
+    if (!fd.is_open())
+    {
+        throw std::system_error(errno, std::generic_category(),
+        "Failed to open fd to read " + file_config.file_path);
+    }
+    std::uintmax_t capacity_to_set;
+    if (custom_capacity > 0) {
+        capacity_to_set = custom_capacity;
+    } 
+    else 
+    {
+        capacity_to_set = ((custom_capacity == -1) ? getSize() : getMaxCapacity());
+    }
+
+    buffer.reserve(capacity_to_set);
+}
+
+void FileListHandler::openToWrite()
+{
+    fd.open(file_config.file_path, std::ios::binary | std::ios::out | std::ios::trunc);
+    if (!fd.is_open())
+    {
+        throw std::system_error(errno, std::generic_category(),
+        "Failed to open fd to write " + file_config.file_path);
+    }
+}
+
+void FileListHandler::finalize()
+{
+    fd.clear();
+    fd.close();
+    if (buffer.data)
+    {
+        delete[] buffer.data;
+        buffer.size = 0;
+        buffer.capacity = 0;
+        buffer.data = nullptr;
+    }
+}
+
+void FileListHandler::cleanApp() {
+    finalize(); 
+    if (std::filesystem::exists(file_config.file_path)) {
+        std::filesystem::remove(file_config.file_path);
+    }
+}
+
+bool FileListHandler::isDone()
+{
+    return fd.peek() == EOF;
+}
+
+std::vector<std::string_view> FileListHandler::read()
+{
+    if (!fd.is_open())
+    {
+        throw std::system_error(errno, std::generic_category(),
+        "Failed to open fd");
+    }
+
+    // Moves the incomplete line to the beginning of the buffer
+    if (buffer.size != 0)
+        std::copy(buffer.data + buffer.capacity - buffer.size,
+            buffer.data + buffer.capacity, buffer.data);
+
+    // Refilling the buffer to its maximum capacity
+    std::uintmax_t bytes_to_read = buffer.capacity - buffer.size;
+    char *write_ptr = buffer.data + buffer.size;
+    fd.read(write_ptr, bytes_to_read);
+    buffer.size += static_cast<std::uintmax_t>(fd.gcount());
+    size_t end = buffer.size;
+
+    std::vector<std::string_view> boundaries = parser->splitBuffer(buffer);
+
+
+    
+    if (isDone() && buffer.size)
+    {
+        boundaries.emplace_back(buffer.data + end - buffer.size, buffer.size);
+        buffer.size = 0;
+    }
+
+    return boundaries;
+}
+
+FileConfig& FileListHandler::getConfig()
+{
+    return file_config;
+}
+
+std::uintmax_t FileListHandler::getSize()
+{
+    std::fstream file(file_config.file_path, std::ios::binary | std::ios::in);
+    if (!file.is_open())
+    {
+        throw std::system_error(errno, std::generic_category(), 
+        "Failed to open " + file_config.file_path);
+    }
+    std::uintmax_t original_position = file.tellg();
+    file.seekg(0, std::ios::end);
+    std::uintmax_t size_of_file = file.tellg();
+    file.seekg(original_position, std::ios::beg);
+    return size_of_file;
+}
+
+void FileListHandler::write(const bou_t &boundaries)
+{
+    if (boundaries.empty())
+        return;
+
+    size_t total_size = 0;
+    for (const auto &str : boundaries)
+        total_size += str.size() + 1;
+
+    write_buffer.reserve(total_size);
+
+    for (const auto &str : boundaries)
+    {
+        if(parser->checkFormat(str))
+        {
+            write_buffer.append(str);
+            write_buffer.push_back('\n');
+        }
+        else
+        {
+            throw std::invalid_argument("Boundary format is invalid according to the parser's rules.");
+        }
+    }
+    fd.write(write_buffer.data(), write_buffer.size());
+    write_buffer.clear();
+}
+
+std::string FileListHandler::getName()
+{
+    size_t last_slash = file_config.file_path.rfind('/');
+    size_t start = (last_slash == std::string::npos) ? 0 : last_slash + 1;
+    size_t last_point = file_config.file_path.rfind('.');
+
+    if (last_point == std::string::npos || last_point < start)
+        return file_config.file_path.substr(start);
+
+    return file_config.file_path.substr(start, last_point - start);
+}
+
+std::string FileListHandler::getPath()
+{
+    return file_config.file_path;
+}
+
+std::unique_ptr<IListHandler> FileListHandler::clone(const ISourceConfig &data) const
+{
+    return std::make_unique<FileListHandler>(data, *parser);
+}
+</file>
+
+<file path="src/IListHandler.cpp">
+#include "IListHandler.h"
+
+IListHandler::IListHandler(const IParser& parser_) : parser(parser_.clone())
+{
+}
+
+std::uintmax_t IListHandler::getMaxCapacity()
+{
+    std::uintmax_t capacity_of_buffer = 0;
+    std::ifstream mem_info("/proc/meminfo");
+    if (!mem_info.is_open())
+    {
+        throw std::system_error(errno, std::generic_category(),
+        "Failed to open /proc/meminfo");
+    }
+
+    std::string line;
+    std::string key, unit;
+    size_t value;
+    std::istringstream iss;
+
+    while (std::getline(mem_info, line))
+    {
+        iss.clear();
+        iss.str(line);
+        iss >> key >> value >> unit;
+        if (key == "MemAvailable:")
+        {
+            capacity_of_buffer = value * 1024 / 4;
+            return capacity_of_buffer;
+        }
+    }
+    return capacity_of_buffer;
+}
+
+std::string IListHandler::getType()
+{
+    return parser->getType();
+}
+</file>
+
+<file path="src/LlamaWrapper.cpp">
+#include "LlamaWrapper.h"
+</file>
+
+<file path="src/ParserTxt.cpp">
+#include "ParserTxt.h"
+#include <algorithm>
+
+std::vector<std::string_view> ParserTxt::splitBuffer(Buffer &buffer) const
+{
+    std::vector<std::string_view> boundaries;
+    if (buffer.size == 0)
+    {
+        throw std::invalid_argument("Buffer is empty");
+    }
+
+    char *start = buffer.data;
+    char *end = buffer.data + buffer.size;
+    char *it = start;
+
+    while (it < end)
+    {
+        if (*it == '\n')
+        {
+            boundaries.emplace_back(start, it - start);
+            start = it + 1;
+        }
+        ++it;
+    }
+
+    // Storing the length of the trailing incomplete line
+    buffer.size = static_cast<std::uintmax_t>(end - start);
+
+    return boundaries;
+}
+
+bool ParserTxt::checkFormat(std::string_view line) const
+{
+    return std::find(line.begin(), line.end(), '\n') == line.end();
+}
+
+std::string ParserTxt::getType() const
+{
+    return ".txt";
+}
+
+std::unique_ptr<IParser> ParserTxt::clone() const
+{
+    return std::make_unique<ParserTxt>(*this);
+}
+</file>
+
+<file path="src/TTextLink.cpp">
+#include "TTextLink.h"
+</file>
+
+<file path="tests/test_main.cpp">
+
+</file>
+
+<file path="tests/test_memory.cpp">
+
+</file>
+
+<file path="ui/main.cpp">
+
+</file>
+
+<file path="include/TColor.h">
+#pragma once
+
+class Color
+{
+    public:
+    char r;
+    char g;
+    char b;
+    Color(char r, char g, char b);
+};
+</file>
+
+<file path="include/TProperties.h">
+#pragma once
+#include "TColor.h"
+#include <cstdint>
+
+
+/**
+ * 0 - bold
+ * 1 - italic
+ * 2 - underline
+ */
+class TProperties
+{
+    public:
+    Color color = Color(0,0,0);
+    uint8_t flags = 0;
+    uint8_t size = 10;
+    uint64_t type = 0;
+};
+</file>
+
+<file path="src/CMakeLists.txt">
+add_library(CoreLogic STATIC
+    TTextLink.cpp
+    TText.cpp
+    LlamaWrapper.cpp
+)
+
+target_link_libraries(CoreLogic PUBLIC project_includes)
+
+target_link_libraries(CoreLogic PRIVATE llama)
+
+target_link_libraries(CoreLogic PUBLIC Qt6::Core)
+set_target_properties(CoreLogic PROPERTIES POSITION_INDEPENDENT_CODE ON)
+</file>
+
+<file path="src/TColor.cpp">
+#include "TColor.h"
+
+Color::Color(char r, char g, char b) :
+r(r),g(g),b(b)
+{
+}
+</file>
+
+<file path="src/TLetter.cpp">
+#include "TLetter.h"
+
+char TLetter::getLetter()
+{
+    return letter;
+}
+
+void TLetter::setBold()
+{
+    properties.flags |= 1;
+}
+
+void TLetter::setItalic()
+{
+    properties.flags |= 1<<1;
+}
+
+void TLetter::setUnderlined()
+{
+    properties.flags |= 1<<2;
+}
+
+void TLetter::setColor(Color color)
+{
+    properties.color = color;
+}
+
+void TLetter::setColor(char r, char g, char b)
+{
+    properties.color = Color(r,g,b);
+}
+
+void TLetter::setSize(uint8_t size)
+{
+    properties.size = size;
+}
+
+void TLetter::unplugBold()
+{
+    properties.flags &= (255-1);
+}
+
+void TLetter::unplugItalic()
+{
+    properties.flags &= (255-(1<<1));
+}
+
+void TLetter::unplugUnderlined()
+{
+    properties.flags &= (255-(1<<2));
+}
+
+TLetter::TLetter(char letter, TProperties properties):
+letter(letter), properties(properties)
+{
+}
+</file>
+
+<file path="src/TParagraph.cpp">
+#include "TParagraph.h"
+
+std::vector<std::string_view> split_to_views(std::string_view str) 
+{
+    std::vector<std::string_view> result;
+    
+    size_t start = str.find_first_not_of(' ');
+    while (start != std::string_view::npos) 
+    {
+        size_t end = str.find_first_of(' ', start);
+        result.emplace_back(str.substr(start, end - start));
+        start = str.find_first_not_of(' ', end);
+    }
+    
+    return result;
+}
+
+TParagraph::TParagraph(const std::string_view &string)
+{
+    std::vector<std::string_view> words = split_to_views(string);
+
+    for (const auto& w_view : words)
+    {
+        TWord* newNode = new TWord(w_view);
+
+        if (!firstword) {
+            firstword = newNode;
+            lastword = newNode;
+        } else {
+            newNode->previous = lastword;
+            lastword->next = newNode;
+            lastword = newNode;
+        }
+    }
+}
+
+TParagraph::~TParagraph()
+{
+    TWord* current = firstword;
+    while (current) 
+    {
+        TWord* nextNode = current->next;
+        delete current; 
+        current = nextNode;
+    }
+    firstword = nullptr;
+    lastword = nullptr;
+}
+</file>
+
+<file path="src/TWord.cpp">
+#include "TWord.h"
+
+TWord::TWord(const std::string_view word)
+{
+for (char c : word) 
+    {
+        TLetter* newNode = new TLetter(c);
+        
+        if (!firstletter) {
+            firstletter = newNode;
+            lastletter = newNode;
+        } 
+        else 
+        {
+            newNode->previous = lastletter;
+            lastletter->next = newNode;
+            lastletter = newNode;
+        }
+    }
+}
+
+TWord::~TWord()
+{
+    TLetter* current = firstletter;
+    while (current) 
+    {
+        TLetter* nextNode = current->next;
+        delete current; 
+        current = nextNode;
+    }
+    firstletter = nullptr;
+    lastletter = nullptr;
+}
+
+std::string TWord::ToString() const
+{
+    std::string result = "";
+    TLetter* current = firstletter;
+    while (current != nullptr) 
+    {
+        result += current->getLetter(); 
+        current = current->next;
+    }
+    return result;
+}
+
+
+void TWord::AddLetter(char c) 
+{
+    TLetter* newLetter = new TLetter(c);
+    if (firstletter == nullptr)
+        firstletter = newLetter;
+    else
+    {
+        TLetter* current = firstletter;
+        while (current->next != nullptr) 
+            current = current->next;
+        current->next = newLetter;
+        newLetter->previous = current;
+    }
+}
+</file>
+
+<file path="tests/CMakeLists.txt">
+add_executable(TextEditorTests
+    test_main.cpp
+    test_memory.cpp
+    test_navigation.cpp
+)
+
+target_link_libraries(TextEditorTests PRIVATE project_includes)
+
+target_link_libraries(TextEditorTests PRIVATE CoreLogic)
+
+target_link_libraries(TextEditorTests PRIVATE gtest gtest_main)
+
+include(GoogleTest)
+gtest_discover_tests(TextEditorTests)
+</file>
+
+<file path="tests/test_navigation.cpp">
+#include "TText.h"
+</file>
+
+<file path="ui/CMakeLists.txt">
+qt_add_executable(TextEditorAI
+    main.cpp
+    mainwindow.cpp
+    mainwindow.h
+    mainwindow.ui
+)
+
+target_link_libraries(TextEditorAI PRIVATE project_includes)
+
+target_link_libraries(TextEditorAI PRIVATE CoreLogic)
+
+target_link_libraries(TextEditorAI PRIVATE
+    Qt6::Widgets
+    Qt6::Gui
+    Qt6::Core
+)
+
+set_target_properties(TextEditorAI PROPERTIES
+    WIN32_EXECUTABLE ON
+    MACOSX_BUNDLE ON
+)
+</file>
+
+<file path="ui/mainwindow.cpp">
+#include "mainwindow.h"
+#include "./ui_mainwindow.h" // Этот файл генерируется автоматически из .ui
+#include <QApplication>
+
+MainWindow::MainWindow(QWidget *parent)
+    : QMainWindow(parent)
+    , ui(new Ui::MainWindow)
+{
+    ui->setupUi(this);
+}
+
+MainWindow::~MainWindow() {
+    delete ui;
+}
+
+// Функцию main лучше оставить здесь, раз у тебя такая структура в CMake
+int main(int argc, char *argv[]) {
+    QApplication a(argc, argv);
+    MainWindow w;
+    w.show();
+    return a.exec();
+}
+</file>
+
+<file path="ui/mainwindow.h">
+#ifndef MAINWINDOW_H
+#define MAINWINDOW_H
+
+#include <QMainWindow>
+
+QT_BEGIN_NAMESPACE
+namespace Ui { class MainWindow; }
+QT_END_NAMESPACE
+
+class MainWindow : public QMainWindow {
+    Q_OBJECT
+
+public:
+    MainWindow(QWidget *parent = nullptr);
+    ~MainWindow();
+
+private:
+    Ui::MainWindow *ui;
+};
+
+#endif // MAINWINDOW_H
+</file>
+
+<file path="ui/mainwindow.ui">
+<?xml version="1.0" encoding="UTF-8"?><ui version="4.0"><class>MainWindow</class><widget class="QMainWindow" name="MainWindow"><property name="windowTitle"><string>TextEditor2077</string></property><widget class="QWidget" name="centralwidget"/><widget class="QMenuBar" name="menubar"/><widget class="QStatusBar" name="statusbar"/></widget><resources/><connections/></ui>
+</file>
+
+<file path=".gitmodules">
+[submodule "thirdparty/llama.cpp"]
+	path = thirdparty/llama.cpp
+	url = https://github.com/ggerganov/llama.cpp
+[submodule "thirdparty/googletest"]
+	path = thirdparty/googletest
+	url = https://github.com/google/googletest
+</file>
+
+<file path="CMakeLists.txt">
+cmake_minimum_required(VERSION 3.16)
+
+project(TextEditor2077 VERSION 1.0 LANGUAGES CXX C)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+set(CMAKE_AUTOMOC ON)
+set(CMAKE_AUTOUIC ON)
+set(CMAKE_AUTORCC ON)
+
+find_package(Qt6 REQUIRED COMPONENTS Widgets Core Gui)
+
+set(LLAMA_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(LLAMA_BUILD_SERVER OFF CACHE BOOL "" FORCE)
+set(LLAMA_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+
+add_subdirectory(thirdparty/llama.cpp)
+add_subdirectory(thirdparty/googletest)
+
+add_library(project_warnings INTERFACE)
+add_library(project_includes INTERFACE)
+target_include_directories(project_includes INTERFACE 
+    ${CMAKE_CURRENT_SOURCE_DIR}/include
+)
+
+add_subdirectory(src)
+add_subdirectory(ui)
+add_subdirectory(tests)
+
+message(STATUS "Project: ${PROJECT_NAME}")
+message(STATUS "Qt6 Version: ${Qt6_VERSION}")
+</file>
+
+<file path="README.md">
+# TextEditor2077
+Laboratory work No. 6 Text editing (hierarchical linked list)
+</file>
+
+<file path=".gitignore">
+# Prerequisites
+*.d
+
+# Compiled Object files
+*.slo
+*.lo
+*.o
+*.obj
+
+# Precompiled Headers
+*.gch
+*.pch
+
+# Linker files
+*.ilk
+
+# Debugger Files
+*.pdb
+
+# Compiled Dynamic libraries
+*.so
+*.dylib
+*.dll
+
+# Fortran module files
+*.mod
+*.smod
+
+# Compiled Static libraries
+*.lai
+*.la
+*.a
+*.lib
+
+# Executables
+*.exe
+*.out
+*.app
+
+# debug information files
+*.dwo
+
+build/
+out/
+.cache/
+CMakeCache.txt
+CMakeFiles/
+</file>
+
+<file path="include/TLetter.h">
+#pragma once 
+#include "TProperties.h"
+
+class TLetter
+{
+    public:
+    TLetter* previous = nullptr;
+    TLetter* next = nullptr;
+    TProperties properties;
+    char getLetter();
+    void setBold();
+    void setItalic();
+    void setUnderlined();
+    void setColor(Color color);
+    void setColor(char r, char g, char b);
+    void setSize(uint8_t size);
+    void unplugBold();
+    void unplugItalic();
+    void unplugUnderlined();
+    TLetter(char letter, TProperties properties = TProperties());
+    ~TLetter() = default;
+    private:
+    char letter;
+};
+</file>
+
+<file path="include/TParagraph.h">
+#pragma once
+#include "TWord.h"
+#include <vector>
+class TParagraph
+{
+    public:
+    TParagraph* previous = nullptr;
+    TParagraph* next = nullptr;
+    TWord* firstword = nullptr;
+    TWord* lastword = nullptr;
+
+    TParagraph(const std::string_view& string);
+    ~TParagraph();
+};
+</file>
+
+<file path="include/TWord.h">
+#pragma once
+#include "TLetter.h"
+#include <string>
+
+class TWord
+{
+public:
+    TWord* previous = nullptr;
+    TWord* next = nullptr;
+    TLetter* firstletter = nullptr;
+    TLetter* lastletter = nullptr;
+    TWord(const std::string_view word);
+    ~TWord();
+    std::string ToString() const;
+    void AddLetter(char c);
+};
+</file>
+
+<file path="src/TText.cpp">
+#include "TText.h"
+
+TText::TText(const std::string &filepath)
+{
+    TParagraph* current = firstparagraph;
+    FileListHandler input(filepath, ParserTxt());
+    input.openToRead();
+    while(input.isDone())
+    {
+        std::vector<std::string_view> paragraphs = input.read();
+        for (const auto& p_view : paragraphs)
+        {
+            TParagraph* newNode = new TParagraph(p_view);
+
+            if (!firstparagraph) {
+                firstparagraph = newNode;
+                lastparagraph = newNode;
+            } else {
+                newNode->previous = lastparagraph;
+                lastparagraph->next = newNode;
+                lastparagraph = newNode;
+            }
+        }
+    }
+    input.finalize();
+}
+
+TText::~TText()
+{
+    TParagraph* current = firstparagraph;
+    while (current) 
+    {
+        TParagraph* nextNode = current->next;
+        delete current; 
+        current = nextNode;
+    }
+    firstparagraph = nullptr;
+    lastparagraph = nullptr;
+}
+
+void TText::Reset()
+{
+    currentParagraph = firstparagraph;
+    if (currentParagraph != nullptr) 
+    {
+        currentWord = currentParagraph->firstword;
+        if (currentWord != nullptr) 
+            currentLetter = currentWord->firstletter;
+        else 
+            currentLetter = nullptr;
+    } 
+    else 
+    {
+        currentWord = nullptr;
+        currentLetter = nullptr;
+    }
+}
+
+bool TText::GoNextLetter() 
+{
+    if (currentLetter != nullptr && currentLetter->next != nullptr)
+    {
+        currentLetter = currentLetter->next;
+        return true;
+    }
+    return GoNextWord();
+}
+bool TText::GoNextWord() 
+{
+    if (currentWord != nullptr && currentWord->next != nullptr) 
+    {
+        currentWord = currentWord->next;
+        currentLetter = currentWord->firstletter;
+        return true;
+    }
+    
+
+    if (currentParagraph != nullptr && currentParagraph->next != nullptr) 
+    {
+        currentParagraph = currentParagraph->next;
+        currentWord = currentParagraph->firstword;
+        if (currentWord != nullptr) 
+        {
+            currentLetter = currentWord->firstletter;
+            return true;
+        }
+    }
+
+    return false; 
+}
+
+bool TText::FindWord(const std::string& searchWord)
+{
+    Reset(); 
+    
+    while (currentWord != nullptr) 
+    {
+        if (currentWord->ToString() == searchWord)
+            return true; 
+        if (!GoNextWord())
+            break;
+    }
+    
+    return false; 
+}
+</file>
+
+<file path="include/TText.h">
+#pragma once
+#include "TParagraph.h"
+#include "IListHandler.h"
+#include "FileListHandler.h"
+#include "IParser.h"
+#include "ParserTxt.h"
+
+class TText
+{
+public:
+    TParagraph* firstparagraph = nullptr;
+    TParagraph* lastparagraph = nullptr;
+
+    TText(const std::string& filepath);
+    ~TText();
+    void Reset(); 
+    bool GoNextLetter(); 
+    bool GoNextWord();  
+
+    bool FindWord(const std::string& searchWord); 
+};
+</file>
+
+</files>
